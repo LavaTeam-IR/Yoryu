@@ -1,0 +1,586 @@
+<!DOCTYPE html>
+<html lang="fa">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+<title>yoryu</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin:0; padding:0; overflow:hidden; background:#0b0e14; height:100%; font-family: Tahoma, Vazir, Arial, sans-serif; }
+  #game { display:block; width:100vw; height:100vh; image-rendering: pixelated; touch-action:none; }
+
+  #topbar { position:fixed; top:0; left:0; right:0; display:flex; justify-content:space-between; align-items:flex-start;
+    padding:10px 14px; background:linear-gradient(rgba(0,0,0,.55),transparent); color:#fff; z-index:10; pointer-events:none; }
+  #topbar .brand { font-weight:800; font-size:20px; letter-spacing:1px; text-shadow:0 2px 4px rgba(0,0,0,.6); }
+  #topbar .credit { font-size:11px; opacity:.85; }
+
+  #healthWrap { position:fixed; top:44px; left:14px; z-index:11; width:180px; }
+  #healthBar { height:14px; border-radius:7px; background:rgba(0,0,0,.4); overflow:hidden; border:1px solid rgba(255,255,255,.3); }
+  #healthFill { height:100%; width:100%; background:linear-gradient(90deg,#ff5a5a,#ff9d5a); transition:width .2s; }
+  #healthLabel { font-size:10px; color:#fff; opacity:.85; margin-top:2px; }
+
+  #langBtn, #craftBtn { position:fixed; top:10px; z-index:11; background:rgba(0,0,0,.4); color:#fff;
+    border:1px solid rgba(255,255,255,.3); border-radius:8px; padding:6px 10px; font-size:12px; cursor:pointer; }
+  #langBtn { left:10px; }
+  #craftBtn { left:90px; }
+
+  #hotbar { position:fixed; bottom:14px; left:50%; transform:translateX(-50%); display:flex; gap:6px; z-index:10;
+    background:rgba(0,0,0,.35); padding:6px; border-radius:10px; }
+  .slot { position:relative; width:46px; height:46px; border-radius:6px; border:2px solid rgba(255,255,255,.25);
+    display:flex; align-items:center; justify-content:center; cursor:pointer; background:rgba(255,255,255,.06); }
+  .slot.active { border-color:#ffd25a; box-shadow:0 0 8px #ffd25a; }
+  .slot .swatch { width:26px; height:26px; border-radius:3px; }
+  .slot .count { position:absolute; bottom:1px; right:3px; font-size:10px; color:#fff; text-shadow:0 1px 2px #000; }
+
+  #hint { position:fixed; bottom:70px; left:50%; transform:translateX(-50%); color:#fff; font-size:11px;
+    background:rgba(0,0,0,.35); padding:5px 10px; border-radius:8px; z-index:10; pointer-events:none; text-align:center; max-width:90vw; }
+
+  #inv { position:fixed; top:80px; right:14px; z-index:12; background:rgba(0,0,0,.5); border-radius:8px; padding:8px 10px;
+    color:#fff; font-size:12px; min-width:110px; }
+  #inv div.row { display:flex; justify-content:space-between; gap:10px; }
+
+  #craftPanel { position:fixed; inset:0; background:rgba(5,8,14,.85); z-index:25; display:none;
+    align-items:center; justify-content:center; }
+  #craftPanel .box { background:#161c28; border-radius:12px; padding:20px; width:min(380px,90vw); color:#fff; }
+  #craftPanel h2 { margin:0 0 10px; font-size:18px; }
+  .recipe { display:flex; justify-content:space-between; align-items:center; padding:8px 0; border-bottom:1px solid rgba(255,255,255,.1); }
+  .recipe button { background:#ffd25a; border:none; border-radius:6px; padding:6px 12px; font-weight:700; cursor:pointer; }
+  .recipe button:disabled { background:#555; color:#aaa; cursor:not-allowed; }
+  .recipe .desc { font-size:11px; opacity:.75; }
+  #closeCraft { margin-top:10px; width:100%; padding:8px; border-radius:6px; border:none; background:#333; color:#fff; cursor:pointer; }
+
+  #nameOverlay { position:fixed; inset:0; background:rgba(5,8,14,.92); z-index:20; display:none; flex-direction:column;
+    align-items:center; justify-content:center; color:#fff; gap:14px; text-align:center; padding:20px; }
+  #nameOverlay h1 { font-size:38px; margin:0; letter-spacing:2px; }
+  #nameOverlay p { opacity:.8; margin:0; font-size:13px; max-width:320px; }
+  #nameInput { padding:10px 14px; font-size:15px; border-radius:8px; border:none; width:220px; text-align:center; }
+  #joinBtn { padding:10px 22px; font-size:15px; border-radius:8px; border:none; background:#ffd25a; cursor:pointer; font-weight:700; }
+  #status { font-size:12px; opacity:.7; }
+
+  #toast { position:fixed; bottom:130px; left:50%; transform:translateX(-50%); background:rgba(0,0,0,.6); color:#fff;
+    padding:6px 14px; border-radius:8px; font-size:12px; z-index:15; opacity:0; transition:opacity .3s; pointer-events:none; }
+
+  #vignette { position:fixed; inset:0; pointer-events:none; z-index:9;
+    box-shadow: inset 0 0 160px 60px rgba(0,0,0,.65); }
+
+  #serverOverlay { position:fixed; inset:0; background:radial-gradient(ellipse at center, #1a1610 0%, #0a0806 100%);
+    z-index:30; display:flex; flex-direction:column; align-items:center; justify-content:center; color:#e8dcc4; padding:20px; }
+  #serverOverlay h1 { font-size:36px; margin:0 0 4px; letter-spacing:2px; color:#e8dcc4; text-shadow:0 3px 0 #000; }
+  #serverOverlay .sub { font-size:12px; opacity:.65; margin-bottom:18px; }
+  #serverList { width:min(420px,92vw); display:flex; flex-direction:column; gap:8px; max-height:44vh; overflow-y:auto; }
+  .serverCard { display:flex; justify-content:space-between; align-items:center; background:rgba(60,50,35,.55);
+    border:1px solid rgba(232,220,196,.25); border-radius:8px; padding:10px 14px; cursor:pointer; }
+  .serverCard:hover { border-color:#e8b23a; background:rgba(90,75,45,.6); }
+  .serverCard .sname { font-weight:700; font-size:14px; }
+  .serverCard .saddr { font-size:11px; opacity:.6; }
+  .serverCard .stag { font-size:10px; padding:2px 7px; border-radius:10px; background:rgba(232,178,58,.25); color:#e8b23a; }
+  .serverCard .stag.warn { background:rgba(255,90,90,.2); color:#ff8a8a; }
+  #addServerForm { width:min(420px,92vw); display:flex; gap:6px; margin-top:14px; }
+  #addServerForm input { flex:1; padding:8px; border-radius:6px; border:none; font-size:12px; }
+  #addServerForm button { padding:8px 14px; border-radius:6px; border:none; background:#e8b23a; font-weight:700; cursor:pointer; }
+  #serverHint { font-size:10px; opacity:.5; margin-top:8px; max-width:420px; text-align:center; }
+</style>
+</head>
+<body>
+
+<div id="serverOverlay">
+  <h1>yoryu</h1>
+  <div class="sub" data-i18n="chooseServer">یه سرور رو انتخاب کن</div>
+  <div id="serverList"></div>
+  <div id="addServerForm">
+    <input id="addServerInput" data-i18n-ph="addServerPh" placeholder="آدرس:پورت (مثلاً host.com:6767)" />
+    <button id="addServerBtn" data-i18n="addBtn">افزودن</button>
+  </div>
+  <div id="serverHint" data-i18n="serverHint">سرورهای «رسمی» رو خود همین وب‌سایت هاست می‌کنه. بقیه‌ی سرورها توسط افراد دیگه اجرا می‌شن و ممکنه آنلاین نباشن یا رفتار متفاوتی داشته باشن.</div>
+</div>
+
+<div id="nameOverlay">
+  <h1>yoryu</h1>
+  <p data-i18n="tagline">دنیای بقای دوبعدی با مولتی‌پلیر واقعی. حفاری کن، بساز، شب‌ها زنده بمون.</p>
+  <input id="nameInput" maxlength="16" data-i18n-ph="namePh" placeholder="اسمت رو بنویس" />
+  <button id="joinBtn" data-i18n="joinBtn">ورود به دنیا</button>
+  <div id="status"></div>
+  <p style="margin-top:24px; font-size:11px; opacity:.6;" data-i18n="credit">ساخته شده توسط @lavateam_IR — تلگرام و یوتیوب</p>
+</div>
+
+<canvas id="game"></canvas>
+<div id="vignette"></div>
+
+<div id="topbar">
+  <div class="brand">yoryu</div>
+  <div class="credit" data-i18n="credit">ساخته شده توسط @lavateam_IR</div>
+</div>
+<button id="langBtn">EN / فا</button>
+<button id="craftBtn" data-i18n="craftBtnLbl">کرفتینگ (E)</button>
+
+<div id="healthWrap">
+  <div id="healthBar"><div id="healthFill"></div></div>
+  <div id="healthLabel"><span data-i18n="hpLabel">سلامتی</span>: <span id="hpText">100</span>/100</div>
+</div>
+
+<div id="inv"></div>
+<div id="hint" data-i18n="hint">حرکت: A/D — پرش: Space — کلیک چپ: حفاری/حمله — کلیک راست: ساخت — E: کرفتینگ</div>
+<div id="hotbar"></div>
+<div id="toast"></div>
+
+<div id="craftPanel">
+  <div class="box">
+    <h2 data-i18n="craftTitle">کرفتینگ</h2>
+    <div id="recipeList"></div>
+    <button id="closeCraft" data-i18n="close">بستن</button>
+  </div>
+</div>
+
+<script>
+// ---------------- i18n ----------------
+const I18N = {
+  fa: {
+    tagline: "دنیای بقای دوبعدی با مولتی‌پلیر واقعی. حفاری کن، بساز، شب‌ها زنده بمون.",
+    namePh: "اسمت رو بنویس", joinBtn: "ورود به دنیا",
+    credit: "ساخته شده توسط @lavateam_IR — تلگرام و یوتیوب",
+    hint: "حرکت: A/D — پرش: Space — کلیک چپ: حفاری/حمله — کلیک راست: ساخت — E: کرفتینگ",
+    connecting: "در حال اتصال به سرور...", connected: "متصل شد ✓", failed: "اتصال به سرور برقرار نشد",
+    hpLabel: "سلامتی", craftBtnLbl: "کرفتینگ (E)", craftTitle: "کرفتینگ", close: "بستن",
+    needPick: "به کلنگ نیاز داری", died: "مُردی! دوباره زنده شدی.",
+    chooseServer: "یه سرور رو انتخاب کن", addServerPh: "آدرس:پورت (مثلاً host.com:6767)", addBtn: "افزودن",
+    serverHint: "سرور «رسمی» رو خود همین وب‌سایت هاست می‌کنه. بقیه‌ی سرورها توسط افراد دیگه اجرا می‌شن و ممکنه آنلاین نباشن یا رفتار متفاوتی داشته باشن.",
+    itemNames: { dirt:'خاک', stone:'سنگ', wood:'چوب', coal:'زغال‌سنگ' },
+    recipes: {
+      wood_pick: 'کلنگ چوبی', wood_axe: 'تبر چوبی', wood_sword: 'شمشیر چوبی',
+      stone_pick: 'کلنگ سنگی', stone_sword: 'شمشیر سنگی',
+    },
+  },
+  en: {
+    tagline: "A 2D survival sandbox with real-time multiplayer. Dig, build, survive the night.",
+    namePh: "Enter your name", joinBtn: "Enter World",
+    credit: "Made by @lavateam_IR — Telegram & YouTube",
+    hint: "Move: A/D — Jump: Space — Left click: Mine/Attack — Right click: Build — E: Crafting",
+    connecting: "Connecting...", connected: "Connected ✓", failed: "Could not connect",
+    hpLabel: "Health", craftBtnLbl: "Crafting (E)", craftTitle: "Crafting", close: "Close",
+    needPick: "You need a pickaxe", died: "You died! Respawned.",
+    chooseServer: "Choose a server", addServerPh: "host:port (e.g. host.com:6767)", addBtn: "Add",
+    serverHint: "The Official server is hosted by this website itself. Other servers are run by third parties and may be offline or behave differently.",
+    itemNames: { dirt:'Dirt', stone:'Stone', wood:'Wood', coal:'Coal' },
+    recipes: {
+      wood_pick: 'Wood Pickaxe', wood_axe: 'Wood Axe', wood_sword: 'Wood Sword',
+      stone_pick: 'Stone Pickaxe', stone_sword: 'Stone Sword',
+    },
+  }
+};
+let lang = 'fa';
+function applyI18n() {
+  document.documentElement.lang = lang;
+  document.documentElement.dir = lang === 'fa' ? 'rtl' : 'ltr';
+  document.querySelectorAll('[data-i18n]').forEach(el => el.textContent = I18N[lang][el.getAttribute('data-i18n')]);
+  document.querySelectorAll('[data-i18n-ph]').forEach(el => el.placeholder = I18N[lang][el.getAttribute('data-i18n-ph')]);
+  renderInventoryPanel(); renderCraftPanel();
+  if (typeof renderServerList === 'function') renderServerList();
+}
+document.getElementById('langBtn').onclick = () => { lang = lang === 'fa' ? 'en' : 'fa'; applyI18n(); };
+applyI18n();
+
+function toast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.style.opacity = 1;
+  clearTimeout(toast._h);
+  toast._h = setTimeout(() => t.style.opacity = 0, 1600);
+}
+
+// ---------------- Canvas ----------------
+const canvas = document.getElementById('game');
+const ctx = canvas.getContext('2d');
+function resize() { canvas.width = window.innerWidth; canvas.height = window.innerHeight; }
+window.addEventListener('resize', resize); resize();
+
+const TILE = 32;
+const TILE_COLORS = { 0:null, 1:'#6b4a30', 2:'#496b3c', 3:'#7c7b74', 4:'#5a4028', 5:'#3d5c38', 6:'#33312e', 7:'#221f1c' };
+const DROP_MAP = { 1:'dirt', 2:'dirt', 3:'stone', 4:'wood', 6:'coal' }; // leaves(5)/bedrock(7) drop nothing
+const HOTBAR_TILES = [1, 3, 4, 5, 2];
+let selectedTile = HOTBAR_TILES[0];
+
+// ---------------- Inventory / tools ----------------
+const inv = { dirt:0, stone:0, wood:5, coal:0, tools: { wood_pick:false, wood_axe:false, wood_sword:false, stone_pick:false, stone_sword:false } };
+
+function bestPick() { return inv.tools.stone_pick ? 'stone_pick' : (inv.tools.wood_pick ? 'wood_pick' : null); }
+function bestSword() { return inv.tools.stone_sword ? 'stone_sword' : (inv.tools.wood_sword ? 'wood_sword' : null); }
+const SWORD_DMG = { none:5, wood_sword:15, stone_sword:25 };
+
+function miningTimeMs(tile) {
+  const pick = bestPick();
+  switch (tile) {
+    case 1: case 2: return 400;
+    case 5: return 200;
+    case 4: return inv.tools.wood_axe ? 350 : 900;
+    case 3: case 6:
+      if (pick === 'stone_pick') return 400;
+      if (pick === 'wood_pick') return 700;
+      return Infinity;
+    default: return Infinity;
+  }
+}
+
+function renderInventoryPanel() {
+  const el = document.getElementById('inv');
+  const names = I18N[lang].itemNames;
+  el.innerHTML = ['dirt','stone','wood','coal'].map(k =>
+    `<div class="row"><span>${names[k]}</span><span>${inv[k]}</span></div>`
+  ).join('');
+}
+renderInventoryPanel();
+
+const RECIPES = [
+  { id:'wood_pick', cost:{wood:3}, need:null },
+  { id:'wood_axe',  cost:{wood:3}, need:null },
+  { id:'wood_sword',cost:{wood:2}, need:null },
+  { id:'stone_pick',cost:{wood:2, stone:3}, need:'wood_pick' },
+  { id:'stone_sword',cost:{wood:1, stone:2}, need:'wood_sword' },
+];
+function canCraft(r) {
+  if (inv.tools[r.id]) return false;
+  if (r.need && !inv.tools[r.need]) return false;
+  return Object.entries(r.cost).every(([k,v]) => inv[k] >= v);
+}
+function craft(r) {
+  if (!canCraft(r)) return;
+  Object.entries(r.cost).forEach(([k,v]) => inv[k] -= v);
+  inv.tools[r.id] = true;
+  renderInventoryPanel(); renderCraftPanel();
+}
+function renderCraftPanel() {
+  const list = document.getElementById('recipeList');
+  list.innerHTML = RECIPES.map(r => {
+    const label = I18N[lang].recipes[r.id];
+    const costTxt = Object.entries(r.cost).map(([k,v]) => `${v} ${I18N[lang].itemNames[k]}`).join(' + ');
+    const owned = inv.tools[r.id];
+    const ok = canCraft(r);
+    return `<div class="recipe">
+      <div><div>${label}${owned ? ' ✓' : ''}</div><div class="desc">${costTxt}</div></div>
+      <button data-id="${r.id}" ${owned || !ok ? 'disabled' : ''}>${lang==='fa'?'بساز':'Craft'}</button>
+    </div>`;
+  }).join('');
+  list.querySelectorAll('button').forEach(btn => {
+    btn.onclick = () => { const r = RECIPES.find(x => x.id === btn.dataset.id); craft(r); };
+  });
+}
+renderCraftPanel();
+
+const craftPanel = document.getElementById('craftPanel');
+function toggleCraft(open) {
+  craftPanel.style.display = (open ?? craftPanel.style.display !== 'flex') ? 'flex' : 'none';
+  if (craftPanel.style.display === 'flex') renderCraftPanel();
+}
+document.getElementById('craftBtn').onclick = () => toggleCraft();
+document.getElementById('closeCraft').onclick = () => toggleCraft(false);
+
+// ---------------- Server browser ----------------
+const DEFAULT_SERVERS = [
+  { id:'official', name:'Official Server', nameFa:'سرور رسمی', host:location.host, mode:'survival', official:true },
+  { id:'aparatsaze', name:'Aparatsaze', nameFa:'آپاراتسازه', host:'Aparatsaze.xyz:6767', mode:'survival', official:false },
+  { id:'sohi', name:'Sohi', nameFa:'سهی', host:'Sohi.ir:1029', mode:'survival', official:false },
+  { id:'sohipvp', name:'Sohi PvP (Paintball)', nameFa:'سهی پی‌وی‌پی (پینت‌بال)', host:'Sohi.pvp', mode:'pvp', official:false },
+];
+function loadCustomServers() {
+  try { return JSON.parse(localStorage.getItem('yoryu_custom_servers') || '[]'); } catch { return []; }
+}
+function saveCustomServers(list) { localStorage.setItem('yoryu_custom_servers', JSON.stringify(list)); }
+
+let chosenHost = location.host;
+let chosenMode = 'survival';
+
+function renderServerList() {
+  const wrap = document.getElementById('serverList');
+  const custom = loadCustomServers();
+  const all = [...DEFAULT_SERVERS, ...custom];
+  wrap.innerHTML = all.map((s, i) => {
+    const label = lang === 'fa' ? (s.nameFa || s.name) : s.name;
+    const tag = s.official
+      ? `<span class="stag">${lang==='fa'?'رسمی':'Official'}</span>`
+      : `<span class="stag warn">${lang==='fa'?'شخص ثالث':'3rd-party'}</span>`;
+    const modeTag = s.mode === 'pvp' ? `<span class="stag warn">PvP</span>` : '';
+    return `<div class="serverCard" data-i="${i}">
+      <div><div class="sname">${label} ${modeTag}</div><div class="saddr">${s.host}</div></div>
+      ${tag}
+    </div>`;
+  }).join('');
+  [...wrap.children].forEach((card, i) => {
+    card.onclick = () => selectServer(all[i]);
+  });
+}
+renderServerList();
+
+function selectServer(s) {
+  chosenHost = s.host;
+  chosenMode = s.mode;
+  document.getElementById('serverOverlay').style.display = 'none';
+  document.getElementById('nameOverlay').style.display = 'flex';
+}
+
+document.getElementById('addServerBtn').onclick = () => {
+  const input = document.getElementById('addServerInput');
+  const val = input.value.trim();
+  if (!val) return;
+  const list = loadCustomServers();
+  list.push({ id:'custom_'+Date.now(), name:val, nameFa:val, host:val, mode:'survival', official:false });
+  saveCustomServers(list);
+  input.value = '';
+  renderServerList();
+};
+
+
+let ws = null, myId = null, WORLD_W = 0, WORLD_H = 0, world = null;
+const otherPlayers = new Map();
+let enemies = [];
+let dayFrac = 0, nightNow = false;
+let myHp = 100;
+
+function connect(name) {
+  const proto = location.protocol === 'https:' ? 'wss' : 'ws';
+  const status = document.getElementById('status');
+  status.textContent = I18N[lang].connecting;
+  ws = new WebSocket(`${proto}://${chosenHost}/ws`);
+  ws.onopen = () => status.textContent = I18N[lang].connected;
+  ws.onerror = () => status.textContent = I18N[lang].failed;
+
+  ws.onmessage = (ev) => {
+    const msg = JSON.parse(ev.data);
+    if (msg.type === 'init') {
+      myId = msg.id; WORLD_W = msg.worldW; WORLD_H = msg.worldH; world = msg.world; myHp = msg.hp ?? 100;
+      msg.players.forEach(p => otherPlayers.set(p.id, p));
+      player.x = (WORLD_W / 2) * TILE; player.y = 0;
+      ws.send(JSON.stringify({ type: 'name', name }));
+      startGame();
+    } else if (msg.type === 'playerJoin') {
+      if (msg.player.id !== myId) otherPlayers.set(msg.player.id, msg.player);
+    } else if (msg.type === 'playerLeave') {
+      otherPlayers.delete(msg.id);
+    } else if (msg.type === 'move') {
+      const p = otherPlayers.get(msg.id); if (p) { p.x = msg.x; p.y = msg.y; p.facing = msg.facing; }
+    } else if (msg.type === 'name') {
+      const p = otherPlayers.get(msg.id); if (p) p.name = msg.name;
+    } else if (msg.type === 'block') {
+      if (world) world[msg.idx] = msg.tile;
+    } else if (msg.type === 'enemies') {
+      enemies = msg.enemies; dayFrac = msg.time; nightNow = msg.isNight;
+    } else if (msg.type === 'health') {
+      myHp = msg.hp; updateHealthUI();
+    } else if (msg.type === 'respawn') {
+      player.x = msg.x; player.y = msg.y; myHp = msg.hp; updateHealthUI(); toast(I18N[lang].died);
+    }
+  };
+}
+
+function updateHealthUI() {
+  document.getElementById('healthFill').style.width = Math.max(0, myHp) + '%';
+  document.getElementById('hpText').textContent = Math.max(0, myHp);
+}
+
+// ---------------- Player physics ----------------
+const player = { x:0, y:0, vx:0, vy:0, w:20, h:42, facing:1, onGround:false };
+const keys = {};
+window.addEventListener('keydown', e => {
+  keys[e.code] = true;
+  if (e.code === 'KeyE') toggleCraft();
+  const n = parseInt(e.key);
+  if (n >= 1 && n <= HOTBAR_TILES.length) selectHotbar(n - 1);
+});
+window.addEventListener('keyup', e => keys[e.code] = false);
+
+const GRAVITY = 1400, MOVE_SPEED = 220, JUMP_VEL = 560;
+function tileAt(tx, ty) { if (tx<0||tx>=WORLD_W||ty<0||ty>=WORLD_H) return 7; return world[ty*WORLD_W+tx]; }
+function solidAt(tx, ty) { return tileAt(tx, ty) !== 0; }
+function rectCollidesWorld(x, y, w, h) {
+  const x0=Math.floor(x/TILE), x1=Math.floor((x+w)/TILE), y0=Math.floor(y/TILE), y1=Math.floor((y+h)/TILE);
+  for (let ty=y0; ty<=y1; ty++) for (let tx=x0; tx<=x1; tx++) if (solidAt(tx,ty)) return true;
+  return false;
+}
+
+let lastSend = 0;
+function updatePhysics(dt) {
+  let ax = 0;
+  if (keys['KeyA']||keys['ArrowLeft']) { ax -= 1; player.facing = -1; }
+  if (keys['KeyD']||keys['ArrowRight']) { ax += 1; player.facing = 1; }
+  player.vx = ax * MOVE_SPEED;
+  if ((keys['Space']||keys['KeyW']||keys['ArrowUp']) && player.onGround) { player.vy = -JUMP_VEL; player.onGround = false; }
+  player.vy += GRAVITY * dt;
+
+  let nx = player.x + player.vx*dt;
+  if (!rectCollidesWorld(nx, player.y, player.w, player.h)) player.x = nx;
+  let ny = player.y + player.vy*dt;
+  if (!rectCollidesWorld(player.x, ny, player.w, player.h)) { player.y = ny; player.onGround = false; }
+  else { if (player.vy>0) player.onGround = true; player.vy = 0; }
+
+  const now = performance.now();
+  if (ws && ws.readyState===1 && now-lastSend>60) { lastSend=now; ws.send(JSON.stringify({type:'move',x:player.x,y:player.y,facing:player.facing})); }
+}
+
+// ---------------- Mining / building / combat ----------------
+let mouse = { x:0, y:0, down:false, rdown:false };
+canvas.addEventListener('mousemove', e => { mouse.x=e.clientX; mouse.y=e.clientY; });
+canvas.addEventListener('mousedown', e => { if (e.button===0) mouse.down=true; if (e.button===2) mouse.rdown=true; });
+window.addEventListener('mouseup', e => { if (e.button===0) mouse.down=false; if (e.button===2) mouse.rdown=false; });
+canvas.addEventListener('contextmenu', e => e.preventDefault());
+
+let camX=0, camY=0;
+function worldTileFromScreen(sx, sy) { const wx=sx+camX, wy=sy+camY; return { tx: Math.floor(wx/TILE), ty: Math.floor(wy/TILE) }; }
+function worldPosFromScreen(sx, sy) { return { x: sx+camX, y: sy+camY }; }
+
+function findEnemyNear(wx, wy) {
+  let best=null, bd=28;
+  for (const en of enemies) {
+    const cx=en.x+12, cy=en.y+16;
+    const d = Math.hypot(cx-wx, cy-wy);
+    if (d<bd) { bd=d; best=en; }
+  }
+  return best;
+}
+
+let actionCooldown = 0, lastMiningTile = null, miningProgress = 0;
+function handleAction(dt) {
+  actionCooldown -= dt;
+  const wp = worldPosFromScreen(mouse.x, mouse.y);
+  const px = player.x/TILE, py = player.y/TILE;
+
+  if (mouse.down) {
+    const en = findEnemyNear(wp.x, wp.y);
+    if (en) {
+      const dist = Math.hypot((en.x-player.x), (en.y-player.y));
+      if (dist < 140 && actionCooldown <= 0) {
+        const sword = bestSword();
+        ws.send(JSON.stringify({ type:'attack', targetId: en.id, dmg: SWORD_DMG[sword||'none'] }));
+        actionCooldown = 0.35;
+      }
+      return;
+    }
+    const { tx, ty } = worldTileFromScreen(mouse.x, mouse.y);
+    const dist = Math.hypot(tx-px, ty-py);
+    if (dist > 6) return;
+    const cur = tileAt(tx, ty);
+    if (cur === 0 || cur === 7) return;
+    const need = miningTimeMs(cur);
+    if (need === Infinity) { if (actionCooldown<=0) { toast(I18N[lang].needPick); actionCooldown=0.6; } return; }
+
+    const key = tx+','+ty;
+    if (lastMiningTile !== key) { lastMiningTile = key; miningProgress = 0; }
+    miningProgress += dt*1000;
+    if (miningProgress >= need) {
+      const idx = ty*WORLD_W+tx;
+      world[idx] = 0;
+      const drop = DROP_MAP[cur];
+      if (drop) { inv[drop] = (inv[drop]||0)+1; renderInventoryPanel(); }
+      ws.send(JSON.stringify({ type:'block', idx, tile:0 }));
+      miningProgress = 0; lastMiningTile = null;
+    }
+  } else {
+    lastMiningTile = null; miningProgress = 0;
+  }
+
+  if (mouse.rdown && actionCooldown <= 0) {
+    const { tx, ty } = worldTileFromScreen(mouse.x, mouse.y);
+    const dist = Math.hypot(tx-px, ty-py);
+    if (dist <= 6 && tileAt(tx,ty) === 0 && inv[Object.keys(DROP_MAP).find(k=>DROP_MAP[k]===itemForTile(selectedTile))||''] !== undefined) {
+      // placing consumes the matching raw item when possible; blocks like leaves(5) are free-ish
+      const itemKey = itemForTile(selectedTile);
+      if (!itemKey || inv[itemKey] > 0) {
+        if (itemKey) inv[itemKey]--;
+        const idx = ty*WORLD_W+tx;
+        world[idx] = selectedTile;
+        ws.send(JSON.stringify({ type:'block', idx, tile:selectedTile }));
+        renderInventoryPanel();
+        actionCooldown = 0.15;
+      } else {
+        toast(lang==='fa' ? 'آیتم کافی نداری' : 'Not enough material');
+      }
+    }
+  }
+}
+function itemForTile(t) { return DROP_MAP[t] || null; }
+
+// ---------------- Hotbar UI ----------------
+const hotbarEl = document.getElementById('hotbar');
+function renderHotbar() {
+  hotbarEl.innerHTML = '';
+  HOTBAR_TILES.forEach((t, i) => {
+    const slot = document.createElement('div');
+    slot.className = 'slot' + (t === selectedTile ? ' active' : '');
+    const sw = document.createElement('div'); sw.className='swatch'; sw.style.background = TILE_COLORS[t];
+    slot.appendChild(sw);
+    const itemKey = itemForTile(t);
+    if (itemKey) { const c=document.createElement('div'); c.className='count'; c.textContent=inv[itemKey]||0; slot.appendChild(c); }
+    slot.onclick = () => selectHotbar(i);
+    hotbarEl.appendChild(slot);
+  });
+}
+function selectHotbar(i) { selectedTile = HOTBAR_TILES[i]; renderHotbar(); }
+renderHotbar();
+const _origRenderInv = renderInventoryPanel;
+renderInventoryPanel = function() { _origRenderInv(); renderHotbar(); };
+
+// ---------------- Render ----------------
+function skyColor() {
+  if (!nightNow) return '#7a9bb0';
+  return '#0a0c18';
+}
+function drawPlayer(x, y, facing, color, name) {
+  const sx=x-camX, sy=y-camY;
+  ctx.fillStyle = color; ctx.fillRect(sx, sy, player.w, player.h);
+  ctx.strokeStyle = '#1a140c'; ctx.lineWidth = 2; ctx.strokeRect(sx, sy, player.w, player.h);
+  ctx.fillStyle = '#e8dcc4'; ctx.font='12px Tahoma'; ctx.textAlign='center';
+  ctx.fillText(name||'', sx+player.w/2, sy-6);
+}
+function drawEnemy(en) {
+  const sx = en.x-camX, sy = en.y-camY;
+  ctx.fillStyle = '#4a2020'; ctx.fillRect(sx, sy, 24, 32);
+  ctx.strokeStyle = '#1a0c0c'; ctx.lineWidth = 2; ctx.strokeRect(sx, sy, 24, 32);
+  ctx.fillStyle = '#e8dcc4'; ctx.fillRect(sx+4, sy+6, 4, 4); ctx.fillRect(sx+16, sy+6, 4, 4);
+  ctx.fillStyle = '#2a1414'; ctx.fillRect(sx, sy-8, 24, 4);
+  ctx.fillStyle = '#c94040'; ctx.fillRect(sx, sy-8, 24*(en.hp/40), 4);
+}
+
+function render() {
+  camX = player.x + player.w/2 - canvas.width/2;
+  camY = player.y - canvas.height/2;
+
+  ctx.fillStyle = skyColor();
+  ctx.fillRect(0,0,canvas.width,canvas.height);
+
+  const x0=Math.max(0,Math.floor(camX/TILE)), x1=Math.min(WORLD_W,Math.ceil((camX+canvas.width)/TILE));
+  const y0=Math.max(0,Math.floor(camY/TILE)), y1=Math.min(WORLD_H,Math.ceil((camY+canvas.height)/TILE));
+  for (let ty=y0; ty<y1; ty++) for (let tx=x0; tx<x1; tx++) {
+    const t = tileAt(tx,ty); const color = TILE_COLORS[t]; if (!color) continue;
+    ctx.fillStyle = color; ctx.fillRect(tx*TILE-camX, ty*TILE-camY, TILE+1, TILE+1);
+  }
+
+  if (nightNow) { ctx.fillStyle = 'rgba(0,0,20,.35)'; ctx.fillRect(0,0,canvas.width,canvas.height); }
+
+  const { tx, ty } = worldTileFromScreen(mouse.x, mouse.y);
+  ctx.strokeStyle = 'rgba(255,255,255,.8)'; ctx.lineWidth=2;
+  ctx.strokeRect(tx*TILE-camX, ty*TILE-camY, TILE, TILE);
+
+  for (const en of enemies) drawEnemy(en);
+  for (const p of otherPlayers.values()) drawPlayer(p.x,p.y,p.facing,p.color,p.name);
+  drawPlayer(player.x, player.y, player.facing, '#ffd25a', lang==='fa'?'من':'You');
+}
+
+// ---------------- Main loop ----------------
+let last = performance.now(), running = false;
+function loop(now) {
+  if (!running) return;
+  const dt = Math.min(0.033, (now-last)/1000); last = now;
+  updatePhysics(dt);
+  handleAction(dt);
+  render();
+  requestAnimationFrame(loop);
+}
+function startGame() {
+  document.getElementById('nameOverlay').style.display = 'none';
+  updateHealthUI();
+  running = true; last = performance.now();
+  requestAnimationFrame(loop);
+}
+document.getElementById('joinBtn').onclick = () => {
+  const name = document.getElementById('nameInput').value.trim() || 'Player';
+  connect(name);
+};
+</script>
+</body>
+</html>
